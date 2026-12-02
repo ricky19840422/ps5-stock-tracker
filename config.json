@@ -61,10 +61,7 @@
     },
     "sony": {
       "enabled": true,
-      "keywords": [
-        "PS5 Pro",
-        "PlayStation 5"
-      ],
+      "keywords": [],
       "watchUrls": [
         {
           "name": "Sony Store - PS5 Pro 主機 (CFI-7022B01)",
@@ -79,6 +76,73 @@
           "url": "https://store.sony.com.tw/product/CFI-2018B01"
         }
       ]
+    },
+    "yahoo": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 Slim 主機"
+      ],
+      "watchUrls": []
+    },
+    "books": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 Slim 主機"
+      ],
+      "watchUrls": []
+    },
+    "bahamut": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro",
+        "PS5 Slim"
+      ],
+      "watchUrls": []
+    },
+    "etmall": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 Slim 主機"
+      ],
+      "watchUrls": []
+    },
+    "tk3c": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro",
+        "PS5 Slim"
+      ],
+      "watchUrls": []
+    },
+    "senao": {
+      "enabled": true,
+      "categoryUrls": [
+        "https://online.senao.com.tw/category/153123"
+      ],
+      "keywords": [
+        "PS5 Pro",
+        "PS5 Slim"
+      ],
+      "watchUrls": []
+    },
+    "friday": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 Slim 主機"
+      ],
+      "watchUrls": []
+    },
+    "elifemall": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro",
+        "PS5 Slim"
+      ],
+      "watchUrls": []
     },
     "coupang": {
       "enabled": true,

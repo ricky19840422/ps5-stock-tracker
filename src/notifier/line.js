@@ -5,6 +5,14 @@ const STORE_META = {
   momo: { label: 'momo 購物網', color: '#D62872' },
   sony: { label: 'Sony Store 官網', color: '#111111' },
   coupang: { label: 'Coupang 酷澎', color: '#E43326' },
+  yahoo: { label: 'Yahoo 購物中心', color: '#6001D2' },
+  books: { label: '博客來', color: '#78BE20' },
+  bahamut: { label: '巴哈商城', color: '#117E96' },
+  etmall: { label: '東森購物', color: '#E60012' },
+  tk3c: { label: '燦坤線上購物', color: '#F39800' },
+  senao: { label: '神腦生活', color: '#005BAC' },
+  friday: { label: 'friDay 購物', color: '#00A0E9' },
+  elifemall: { label: '全國電子', color: '#D7000F' },
 };
 
 function truncate(text, maxLen) {
@@ -215,7 +223,7 @@ export async function sendTestNotification({ token, userId }) {
     messages: [
       {
         type: 'text',
-        text: `✅ PS5 / PS5 Pro 雲端追蹤機器人連線成功！\n\n目前監控平台：PChome 24h、momo 購物網、Sony Store 官網、Coupang 酷澎\n測試時間：${nowStr} (台灣時間)\n\n只要有「無溢價」或「合理原價同捆組」現貨，我會第一時間發送卡片通知您搶購！`,
+        text: `✅ PS5 / PS5 Pro 雲端追蹤機器人連線成功！\n\n目前監控 12 大台灣電商：PChome 24h、momo、Sony 官網、Yahoo 購物中心、博客來、巴哈商城、東森購物、燦坤、神腦生活、friDay 購物、全國電子、Coupang 酷澎\n測試時間：${nowStr} (台灣時間)\n\n只要有「無溢價」或「合理原價同捆組」現貨，我會第一時間發送卡片通知您搶購！`,
       },
     ],
   });

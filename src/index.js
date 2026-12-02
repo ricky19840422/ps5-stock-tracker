@@ -13,12 +13,28 @@ import { scrapePchome } from './stores/pchome.js';
 import { scrapeMomo } from './stores/momo.js';
 import { scrapeSony } from './stores/sony.js';
 import { scrapeCoupang } from './stores/coupang.js';
+import { scrapeYahoo } from './stores/yahoo.js';
+import { scrapeBooks } from './stores/books.js';
+import { scrapeBahamut } from './stores/bahamut.js';
+import { scrapeEtmall } from './stores/etmall.js';
+import { scrapeTk3c } from './stores/tk3c.js';
+import { scrapeSenao } from './stores/senao.js';
+import { scrapeFriday } from './stores/friday.js';
+import { scrapeElifemall } from './stores/elifemall.js';
 
 const SCRAPERS = {
   pchome: scrapePchome,
   momo: scrapeMomo,
   sony: scrapeSony,
   coupang: scrapeCoupang,
+  yahoo: scrapeYahoo,
+  books: scrapeBooks,
+  bahamut: scrapeBahamut,
+  etmall: scrapeEtmall,
+  tk3c: scrapeTk3c,
+  senao: scrapeSenao,
+  friday: scrapeFriday,
+  elifemall: scrapeElifemall,
 };
 
 function formatTaipeiTime(date = new Date()) {
