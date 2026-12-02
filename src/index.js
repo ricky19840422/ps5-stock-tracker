@@ -9,6 +9,7 @@ import {
   notifyStockFound,
   sendTestNotification,
 } from './notifier/line.js';
+import { sleep } from './stores/http.js';
 import { scrapePchome } from './stores/pchome.js';
 import { scrapeMomo } from './stores/momo.js';
 import { scrapeSony } from './stores/sony.js';
@@ -44,24 +45,13 @@ function formatTaipeiTime(date = new Date()) {
   });
 }
 
-async function main() {
-  const config = loadConfig();
-  const { dryRun, testNotify, lineToken, lineUserId, statePath } =
-    config.runtime;
+async function runSingleScan(config, currentState, roundNumber) {
+  const { dryRun, lineToken, lineUserId, statePath } = config.runtime;
+  const roundStart = Date.now();
 
-  console.log(`==================================================`);
-  console.log(`🎮 PS5 / PS5 Pro 無溢價追蹤器啟動 (${formatTaipeiTime()} 台灣時間)`);
   console.log(
-    `模式：${testNotify ? 'LINE 測試通知' : dryRun ? '演練模式 (Dry-Run，不推播)' : '正式追蹤模式'}`
+    `\n--- [第 ${roundNumber} 輪巡邏 | ${formatTaipeiTime()} 台灣時間] ---`
   );
-  console.log(`==================================================`);
-
-  // 手動測試 LINE 推播連線
-  if (testNotify) {
-    await sendTestNotification({ token: lineToken, userId: lineUserId });
-    console.log('✅ 已成功發送 LINE 測試訊息，請檢查手機！');
-    return;
-  }
 
   // 1. 平行掃描所有已啟用的電商
   const minConsolePrice = config.pricing.minConsolePrice ?? 13000;
@@ -116,8 +106,9 @@ async function main() {
   // 依價格由低到高排序，最划算的排在 LINE 卡片最前面
   qualified.sort((a, b) => a.price - b.price);
 
+  const roundElapsedSec = ((Date.now() - roundStart) / 1000).toFixed(1);
   console.log(
-    `\n📊 過濾結果：共 ${allProducts.length} 筆候選 → ${qualified.length} 筆符合「有貨＋無溢價/合理同捆」`
+    `📊 第 ${roundNumber} 輪結果（耗時 ${roundElapsedSec}s）：共 ${allProducts.length} 筆候選 → ${qualified.length} 筆符合「有貨＋無溢價/合理同捆」`
   );
 
   for (const item of qualified) {
@@ -137,31 +128,28 @@ async function main() {
   }
 
   // 3. 去重比對（避免重複推播耗盡 LINE 每月 200 則免費額度）
-  const prevState = loadState(statePath);
   const { toNotify, nextState } = filterAndRecordNotifications(
-    prevState,
+    currentState,
     qualified,
     allProducts,
     config.notification
   );
 
   console.log(
-    `\n🔔 去重後本次需推播筆數：${toNotify.length}（已通知過且冷卻中的商品會自動略過）`
+    `🔔 去重後本輪需推播筆數：${toNotify.length}（已通知過且冷卻中的商品會自動略過）`
   );
 
   if (dryRun) {
     console.log('ℹ️ Dry-Run 模式結束：未發送 LINE 推播、未寫入狀態檔。');
-    return;
+    return { nextState: currentState, elapsedMs: Date.now() - roundStart };
   }
 
-  // 4. 發送 LINE 推播（多筆合併為 1 則 Flex Carousel，只扣 1 次額度）
+  // 4. 一發現無溢價現貨，當秒立刻推播 LINE（不等待後續巡邏）
   if (toNotify.length > 0) {
     if (!lineToken || !lineUserId) {
-      console.error(
-        '❌ 發現無溢價現貨，但尚未設定 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID，無法推送！'
+      throw new Error(
+        '發現無溢價現貨，但尚未設定 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID，無法推送！'
       );
-      process.exitCode = 1;
-      return;
     }
 
     await notifyStockFound({
@@ -171,15 +159,77 @@ async function main() {
       maxItems: config.notification.maxItemsPerPush ?? 10,
     });
     console.log(
-      `✅ 已透過 LINE 推播 ${Math.min(toNotify.length, config.notification.maxItemsPerPush ?? 10)} 筆無溢價有貨商品！`
+      `✅ 已當秒透過 LINE 推播 ${Math.min(toNotify.length, config.notification.maxItemsPerPush ?? 10)} 筆無溢價有貨商品！`
     );
-  } else {
-    console.log('💤 本輪無需發送新通知（節省 LINE 免費額度）。');
   }
 
-  // 5. 儲存最新狀態供下一次排程使用
+  // 5. 每輪即時寫入最新狀態，確保中斷也不重複推播
   saveState(statePath, nextState);
-  console.log('💾 已更新通知去重狀態檔。');
+
+  return { nextState, elapsedMs: Date.now() - roundStart };
+}
+
+async function main() {
+  const config = loadConfig();
+  const { dryRun, testNotify, singleRun, lineToken, lineUserId, statePath } =
+    config.runtime;
+
+  const polling = config.polling || {};
+  const loopEnabled = Boolean(polling.enabled) && !dryRun && !singleRun;
+  const intervalSec = Math.max(25, Number(polling.intervalSeconds || 45));
+  const maxDurationSec = Math.max(60, Number(polling.maxDurationSeconds || 270));
+  const jitterSec = Math.max(0, Number(polling.jitterSeconds || 5));
+
+  console.log(`==================================================`);
+  console.log(`🎮 PS5 / PS5 Pro 無溢價追蹤器啟動 (${formatTaipeiTime()} 台灣時間)`);
+  console.log(
+    `模式：${
+      testNotify
+        ? 'LINE 測試通知'
+        : dryRun
+        ? '演練模式 (Dry-Run，單輪不推播)'
+        : loopEnabled
+        ? `高頻連續巡邏模式（每 ${intervalSec} 秒一輪，單次最長 ${maxDurationSec} 秒）`
+        : '單輪正式追蹤模式'
+    }`
+  );
+  console.log(`==================================================`);
+
+  // 手動測試 LINE 推播連線
+  if (testNotify) {
+    await sendTestNotification({ token: lineToken, userId: lineUserId });
+    console.log('✅ 已成功發送 LINE 測試訊息，請檢查手機！');
+    return;
+  }
+
+  let state = loadState(statePath);
+  const jobStartMs = Date.now();
+  let round = 1;
+
+  while (true) {
+    const { nextState, elapsedMs } = await runSingleScan(config, state, round);
+    state = nextState;
+
+    if (!loopEnabled) break;
+
+    // 計算距離下一輪需要等待的秒數（保持約每 45 秒巡邏一次 + 隨機微幅抖動）
+    const randomJitter = Math.floor(Math.random() * (jitterSec + 1));
+    const waitSec =
+      Math.max(15, intervalSec - Math.round(elapsedMs / 1000)) + randomJitter;
+    const totalElapsedSec = (Date.now() - jobStartMs) / 1000;
+
+    // 預留約 25 秒給下一輪掃描與最後儲存 Cache，避免超過 5 分鐘交棒時間
+    if (totalElapsedSec + waitSec + 25 > maxDurationSec) {
+      console.log(
+        `\n🏁 本次雲端巡邏已完成共 ${round} 輪（總耗時 ${totalElapsedSec.toFixed(0)}s），安全存檔交棒給下一個排程！`
+      );
+      break;
+    }
+
+    console.log(`⏳ 等待 ${waitSec} 秒後啟動第 ${round + 1} 輪巡邏...`);
+    await sleep(waitSec * 1000);
+    round += 1;
+  }
 }
 
 main().catch((err) => {

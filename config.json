@@ -42,6 +42,12 @@
     "priceDropRetriggerTwd": 300,
     "maxItemsPerPush": 10
   },
+  "polling": {
+    "enabled": true,
+    "intervalSeconds": 45,
+    "maxDurationSeconds": 270,
+    "jitterSeconds": 5
+  },
   "stores": {
     "pchome": {
       "enabled": true,

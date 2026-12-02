@@ -43,6 +43,7 @@ export function loadConfig(argv = process.argv.slice(2)) {
   const dryRun = argv.includes('--dry-run') || process.env.DRY_RUN === 'true';
   const testNotify =
     argv.includes('--test-notify') || process.env.SEND_TEST_MESSAGE === 'true';
+  const singleRun = argv.includes('--once') || process.env.SINGLE_RUN === 'true';
   const usePlaywright = process.env.USE_PLAYWRIGHT === 'true';
 
   const lineToken = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
@@ -55,6 +56,7 @@ export function loadConfig(argv = process.argv.slice(2)) {
     runtime: {
       dryRun,
       testNotify,
+      singleRun,
       usePlaywright,
       lineToken,
       lineUserId,
