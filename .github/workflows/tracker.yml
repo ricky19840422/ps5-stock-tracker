@@ -1,0 +1,60 @@
+name: PS5 / PS5 Pro 無溢價庫存追蹤
+
+on:
+  schedule:
+    # 每 5 分鐘自動執行一次（GitHub Actions 免費排程最短間隔）
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      send_test_message:
+        description: '發送一則 LINE 測試通知（確認手機收得到訊息）'
+        type: boolean
+        default: false
+      dry_run:
+        description: '僅測試掃描並列印日誌（不推播、不更新紀錄）'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ps5-stock-tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 下載專案程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安裝依賴套件
+        run: npm install --omit=dev
+
+      - name: 還原上次通知去重狀態（節省 LINE 每月 200 則免費額度）
+        uses: actions/cache/restore@v4
+        with:
+          path: state/notified.json
+          key: ps5-state-${{ github.run_id }}
+          restore-keys: |
+            ps5-state-
+
+      - name: 執行 PS5 / PS5 Pro 無溢價追蹤
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          SEND_TEST_MESSAGE: ${{ inputs.send_test_message || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: npm start
+
+      - name: 儲存最新通知狀態
+        if: success() && inputs.dry_run != true && inputs.send_test_message != true && hashFiles('state/notified.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state/notified.json
+          key: ps5-state-${{ github.run_id }}

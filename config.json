@@ -1,0 +1,92 @@
+{
+  "pricing": {
+    "comment": "以下為台灣官方 2026 年建議售價與防溢價上限（單位：新台幣），您可隨時自行調整",
+    "minConsolePrice": 13000,
+    "models": {
+      "ps5_pro": {
+        "label": "PS5 Pro",
+        "msrp": 27680,
+        "maxStandalonePrice": 28000,
+        "enabled": true
+      },
+      "ps5_slim_disc": {
+        "label": "PS5 Slim 光碟版",
+        "msrp": 20180,
+        "maxStandalonePrice": 20500,
+        "enabled": true
+      },
+      "ps5_slim_digital": {
+        "label": "PS5 Slim 數位版",
+        "msrp": 18180,
+        "maxStandalonePrice": 18500,
+        "enabled": true
+      }
+    },
+    "bundle": {
+      "allowFairBundles": true,
+      "maxExtraOverMsrp": 6500,
+      "tolerance": 400,
+      "addonValues": {
+        "discDrive": 3680,
+        "dualsense": 2280,
+        "dualsenseEdge": 6480,
+        "verticalStand": 980,
+        "pulseHeadset": 4680,
+        "gamePerUnit": 2090,
+        "maxGamesCounted": 2
+      }
+    }
+  },
+  "notification": {
+    "cooldownHours": 6,
+    "priceDropRetriggerTwd": 300,
+    "maxItemsPerPush": 10
+  },
+  "stores": {
+    "pchome": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 Slim 主機"
+      ],
+      "watchUrls": []
+    },
+    "momo": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 Slim 主機"
+      ],
+      "watchUrls": []
+    },
+    "sony": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro",
+        "PlayStation 5"
+      ],
+      "watchUrls": [
+        {
+          "name": "Sony Store - PS5 Pro 主機 (CFI-7022B01)",
+          "url": "https://store.sony.com.tw/product/CFI-7022B01"
+        },
+        {
+          "name": "Sony Store - PS5 Slim 光碟版主機 (CFI-2018A01)",
+          "url": "https://store.sony.com.tw/product/CFI-2018A01"
+        },
+        {
+          "name": "Sony Store - PS5 Slim 數位版主機 (CFI-2018B01)",
+          "url": "https://store.sony.com.tw/product/CFI-2018B01"
+        }
+      ]
+    },
+    "coupang": {
+      "enabled": true,
+      "keywords": [
+        "PS5 Pro 主機",
+        "PS5 主機"
+      ],
+      "watchUrls": []
+    }
+  }
+}

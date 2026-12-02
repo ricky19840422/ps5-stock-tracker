@@ -1,0 +1,18 @@
+{
+  "name": "ps5-stock-tracker",
+  "version": "1.0.0",
+  "description": "免開電腦雲端追蹤台灣電商（PChome、momo、Coupang、Sony官網）無溢價 PS5 / PS5 Pro 庫存並推播至 LINE",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dry-run": "node src/index.js --dry-run",
+    "test-notify": "node src/index.js --test-notify",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  }
+}
