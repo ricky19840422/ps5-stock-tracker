@@ -68,10 +68,22 @@
     "sony": {
       "enabled": true,
       "keywords": [],
+      "categoryUrls": [
+        "https://store.sony.com.tw/category/listAll/PS5",
+        "https://store.sony.com.tw/category/listAll/PlayStation"
+      ],
       "watchUrls": [
         {
           "name": "Sony Store - PS5 Pro 主機 (CFI-7022B01)",
           "url": "https://store.sony.com.tw/product/CFI-7022B01"
+        },
+        {
+          "name": "Sony Store - PS5 Slim 光碟版主機 (CFI-2118A01)",
+          "url": "https://store.sony.com.tw/product/CFI-2118A01"
+        },
+        {
+          "name": "Sony Store - PS5 Slim 數位版主機 (CFI-2118B01)",
+          "url": "https://store.sony.com.tw/product/CFI-2118B01"
         },
         {
           "name": "Sony Store - PS5 Slim 光碟版主機 (CFI-2018A01)",

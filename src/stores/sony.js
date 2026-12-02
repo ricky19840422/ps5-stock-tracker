@@ -110,29 +110,28 @@ async function fetchSonyProductPage(url, fallbackName = '') {
   };
 }
 
-async function discoverSonySearchUrls(keyword) {
-  const encoded = encodeURIComponent(keyword);
-  const searchUrl = `${SONY_BASE}/search?q=${encoded}`;
+async function discoverSonyLinksFromPage(pageUrl) {
   const urls = new Set();
 
   try {
-    const html = await fetchText(searchUrl, {
+    const html = await fetchText(pageUrl, {
+      timeoutMs: 10000,
       headers: { Referer: `${SONY_BASE}/` },
     });
     const $ = cheerio.load(html);
     $('a[href*="/product/"]').each((_, el) => {
       const href = $(el).attr('href') || '';
       const text = $(el).text().trim();
-      if (/CFI-(70|20)|PS5|PlayStation/i.test(`${href} ${text}`)) {
+      if (/CFI-(70|20|21)|PS5|PlayStation/i.test(`${href} ${text}`)) {
         const full = href.startsWith('http') ? href : `${SONY_BASE}${href}`;
         urls.add(full.split('?')[0]);
       }
     });
-  } catch (err) {
-    console.warn(`[sony] 搜尋「${keyword}」失敗：${err.message}`);
+  } catch {
+    // 分類頁若不存在或暫時異常則靜默略過，不影響直連商品頁
   }
 
-  return [...urls].slice(0, 8);
+  return [...urls].slice(0, 12);
 }
 
 /**
@@ -150,15 +149,28 @@ export async function scrapeSony(storeConfig) {
     }
   }
 
-  // 2. 關鍵字補充探索新上架同捆組
-  for (const kw of storeConfig.keywords || []) {
-    const discovered = await discoverSonySearchUrls(kw);
+  // 2. 掃描 Sony Store PlayStation 分類頁自動探索新上架型號或官方同捆組
+  for (const catUrl of storeConfig.categoryUrls || []) {
+    const discovered = await discoverSonyLinksFromPage(catUrl);
     for (const url of discovered) {
       if (!urlQueue.has(url)) {
         urlQueue.set(url, { name: '', forceConsole: false });
       }
     }
-    await sleep(400);
+    await sleep(300);
+  }
+
+  // 3. 若有設定關鍵字，補充探索
+  for (const kw of storeConfig.keywords || []) {
+    const discovered = await discoverSonyLinksFromPage(
+      `${SONY_BASE}/search?q=${encodeURIComponent(kw)}`
+    );
+    for (const url of discovered) {
+      if (!urlQueue.has(url)) {
+        urlQueue.set(url, { name: '', forceConsole: false });
+      }
+    }
+    await sleep(300);
   }
 
   const results = [];
@@ -170,9 +182,11 @@ export async function scrapeSony(storeConfig) {
         results.push(item);
       }
     } catch (err) {
-      console.warn(`[sony] 讀取商品頁 ${url} 失敗：${err.message}`);
+      if (err.status !== 404) {
+        console.warn(`[sony] 讀取商品頁 ${url} 失敗：${err.message}`);
+      }
     }
-    await sleep(450);
+    await sleep(350);
   }
 
   return results;
