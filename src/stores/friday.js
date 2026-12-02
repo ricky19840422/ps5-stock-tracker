@@ -25,6 +25,7 @@ async function searchFridayApi(keyword, minConsolePrice) {
   for (const url of endpoints) {
     try {
       const data = await fetchJson(url, {
+        timeoutMs: 6000,
         headers: { Referer: `${FRIDAY_BASE}/` },
       });
       const list =
@@ -71,6 +72,7 @@ async function searchFridayHtml(keyword, minConsolePrice) {
   const encoded = encodeURIComponent(keyword);
   const url = `${FRIDAY_BASE}/ec/v2/search?q=${encoded}`;
   const html = await fetchText(url, {
+    timeoutMs: 8000,
     headers: { Referer: `${FRIDAY_BASE}/` },
   });
 

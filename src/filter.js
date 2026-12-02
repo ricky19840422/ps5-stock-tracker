@@ -83,7 +83,7 @@ const CONSOLE_POSITIVE_PATTERNS = [
   /主機/i,
   /同捆組/i,
   /cfi[\s-]?70\d{2}/i,
-  /cfi[\s-]?20\d{2}/i,
+  /cfi[\s-]?2[01]\d{2}/i,
   /cfi[\s-]?12\d{2}/i,
   /ps5\s*pro\s*(2tb|台灣公司貨|公司貨)/i,
   /playstation\s*5\s*pro\s*(2tb|台灣公司貨|公司貨)/i,
@@ -169,7 +169,7 @@ export function detectConsoleModel(title) {
     /\bps\s*5\b/i.test(normalized) ||
     /playstation\s*®?\s*5/i.test(normalized) ||
     /cfi[\s-]?70\d{2}/i.test(normalized) ||
-    /cfi[\s-]?20\d{2}/i.test(normalized);
+    /cfi[\s-]?2[01]\d{2}/i.test(normalized);
 
   if (!isPs5Related) return null;
 
@@ -191,8 +191,8 @@ export function detectConsoleModel(title) {
   if (
     /數位版/i.test(normalized) ||
     /digital\s*edition/i.test(normalized) ||
-    /cfi[\s-]?2018b/i.test(normalized) ||
-    /cfi[\s-]?2000b/i.test(normalized)
+    /cfi[\s-]?2[01]18b/i.test(normalized) ||
+    /cfi[\s-]?2[01]00b/i.test(normalized)
   ) {
     return 'ps5_slim_digital';
   }
