@@ -46,6 +46,17 @@ function formatTaipeiTime(date = new Date()) {
   });
 }
 
+function resolveRecipientIds(envNames = []) {
+  const list = Array.isArray(envNames) ? envNames : envNames ? [envNames] : [];
+  return [
+    ...new Set(
+      list
+        .map((name) => (process.env[name] || '').trim())
+        .filter(Boolean)
+    ),
+  ];
+}
+
 async function runSingleScan(config, currentState, roundNumber) {
   const { dryRun, lineToken, lineUserId, statePath } = config.runtime;
   const roundStart = Date.now();
@@ -142,7 +153,13 @@ async function runSingleScan(config, currentState, roundNumber) {
 
   // 4. 一發現無溢價現貨，當秒立刻推播 LINE（不等待後續巡邏）
   if (!dryRun && toNotify.length > 0) {
-    if (!lineToken || !lineUserId) {
+    const ps5Recipients = resolveRecipientIds(
+      config.notification.ps5RecipientEnvs || ['LINE_USER_ID']
+    );
+    if (ps5Recipients.length === 0 && lineUserId) {
+      ps5Recipients.push(lineUserId);
+    }
+    if (!lineToken || ps5Recipients.length === 0) {
       throw new Error(
         '發現無溢價現貨，但尚未設定 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID，無法推送！'
       );
@@ -150,20 +167,22 @@ async function runSingleScan(config, currentState, roundNumber) {
 
     await notifyStockFound({
       token: lineToken,
-      userId: lineUserId,
+      userIds: ps5Recipients,
       items: toNotify,
       maxItems: config.notification.maxItemsPerPush ?? 10,
     });
     console.log(
-      `✅ 已當秒透過 LINE 推播 ${Math.min(toNotify.length, config.notification.maxItemsPerPush ?? 10)} 筆無溢價有貨商品！`
+      `✅ 已當秒透過 LINE 推播 ${Math.min(toNotify.length, config.notification.maxItemsPerPush ?? 10)} 筆無溢價有貨商品給 ${ps5Recipients.length} 位接收者！`
     );
   }
 
-  // 5. 掃描其他使用者的自訂指定商品追蹤清單（完全分流通知，互不干擾）
+  // 5. 掃描自訂指定商品追蹤清單（支援單人或多人同步推播）
   const nextCustomStates = { ...(currentState.custom || {}) };
   for (const watcher of config.customWatchers || []) {
     if (!watcher?.enabled) continue;
-    const recipientId = (process.env[watcher.recipientEnv] || '').trim();
+    const recipientIds = resolveRecipientIds(
+      watcher.recipientEnvs || watcher.recipientEnv
+    );
     try {
       const scanned = await scanCustomWatcher(watcher);
       const watcherQualified = scanned.filter((p) => p.qualified);
@@ -189,19 +208,19 @@ async function runSingleScan(config, currentState, roundNumber) {
       nextCustomStates[watcher.id] = updatedWatcherState;
 
       if (customNotify.length > 0) {
-        if (!lineToken || !recipientId) {
+        if (!lineToken || recipientIds.length === 0) {
           console.warn(
-            `⚠️ [${watcher.id}] 發現有貨，但尚未設定 ${watcher.recipientEnv}，無法推播給該使用者！`
+            `⚠️ [${watcher.id}] 發現有貨，但尚未設定接收者 User ID，無法推播！`
           );
         } else {
           await notifyStockFound({
             token: lineToken,
-            userId: recipientId,
+            userIds: recipientIds,
             items: customNotify,
             maxItems: config.notification.maxItemsPerPush ?? 10,
           });
           console.log(
-            `✅ 已單獨推播 ${customNotify.length} 筆 [${watcher.label}] 給 ${watcher.recipientEnv}！`
+            `✅ 已推播 ${customNotify.length} 筆 [${watcher.label}] 給 ${recipientIds.length} 位接收者！`
           );
         }
       }
@@ -252,10 +271,21 @@ async function main() {
   );
   console.log(`==================================================`);
 
-  // 手動測試 LINE 推播連線
+  // 手動測試 LINE 推播連線（同步送給所有已設定接收者）
   if (testNotify) {
-    await sendTestNotification({ token: lineToken, userId: lineUserId });
-    console.log('✅ 已成功發送 LINE 測試訊息，請檢查手機！');
+    const allRecipients = resolveRecipientIds([
+      ...(config.notification.ps5RecipientEnvs || ['LINE_USER_ID']),
+      ...(config.customWatchers || []).flatMap(
+        (w) => w.recipientEnvs || (w.recipientEnv ? [w.recipientEnv] : [])
+      ),
+    ]);
+    await sendTestNotification({
+      token: lineToken,
+      userIds: allRecipients.length > 0 ? allRecipients : [lineUserId],
+    });
+    console.log(
+      `✅ 已成功發送 LINE 測試訊息給 ${allRecipients.length || 1} 位接收者，請檢查手機！`
+    );
     return;
   }
 

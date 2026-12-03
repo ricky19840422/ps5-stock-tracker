@@ -1,4 +1,5 @@
 const LINE_PUSH_ENDPOINT = 'https://api.line.me/v2/bot/message/push';
+const LINE_MULTICAST_ENDPOINT = 'https://api.line.me/v2/bot/message/multicast';
 
 const STORE_META = {
   pchome: { label: 'PChome 24h', color: '#EA1D24' },
@@ -183,46 +184,66 @@ export function buildLineFlexMessage(items) {
 }
 
 /**
- * 透過 LINE Messaging API 發送推播訊息
+ * 透過 LINE Messaging API 發送推播訊息（單人用 Push、多人用 Multicast 一次送達）
  */
-export async function sendLinePush({ token, userId, messages }) {
-  if (!token || !userId) {
+export async function sendLinePush({ token, userId, userIds, messages }) {
+  const targets = [
+    ...new Set(
+      (Array.isArray(userIds) ? userIds : userId ? [userId] : [])
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+    ),
+  ];
+
+  if (!token || targets.length === 0) {
     throw new Error(
-      '缺少 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID，請檢查 GitHub Secrets 或 .env 設定'
+      '缺少 LINE_CHANNEL_ACCESS_TOKEN 或接收者 LINE_USER_ID，請檢查 GitHub Secrets 或 .env 設定'
     );
   }
 
-  const res = await fetch(LINE_PUSH_ENDPOINT, {
+  const isMulti = targets.length > 1;
+  const endpoint = isMulti ? LINE_MULTICAST_ENDPOINT : LINE_PUSH_ENDPOINT;
+  const body = isMulti
+    ? { to: targets, messages }
+    : { to: targets[0], messages };
+
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({
-      to: userId,
-      messages,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
-    throw new Error(`LINE Push API 失敗 (HTTP ${res.status}): ${errBody}`);
+    throw new Error(
+      `LINE ${isMulti ? 'Multicast' : 'Push'} API 失敗 (HTTP ${res.status}): ${errBody}`
+    );
   }
 
   return true;
 }
 
-export async function notifyStockFound({ token, userId, items, maxItems = 10 }) {
+export async function notifyStockFound({
+  token,
+  userId,
+  userIds,
+  items,
+  maxItems = 10,
+}) {
   if (!items || items.length === 0) return false;
   const flexMessage = buildLineFlexMessage(items.slice(0, maxItems));
   return sendLinePush({
     token,
     userId,
+    userIds,
     messages: [flexMessage],
   });
 }
 
-export async function sendTestNotification({ token, userId }) {
+export async function sendTestNotification({ token, userId, userIds }) {
   const nowStr = new Date().toLocaleString('zh-TW', {
     timeZone: 'Asia/Taipei',
     hour12: false,
@@ -231,10 +252,11 @@ export async function sendTestNotification({ token, userId }) {
   return sendLinePush({
     token,
     userId,
+    userIds,
     messages: [
       {
         type: 'text',
-        text: `✅ PS5 / PS5 Pro 雲端追蹤機器人連線成功！\n\n目前監控 12 大台灣電商：PChome 24h、momo、Sony 官網、Yahoo 購物中心、博客來、巴哈商城、東森購物、燦坤、神腦生活、friDay 購物、全國電子、Coupang 酷澎\n測試時間：${nowStr} (台灣時間)\n\n只要有「無溢價」或「合理原價同捆組」現貨，我會第一時間發送卡片通知您搶購！`,
+        text: `✅ 雲端補貨追蹤機器人連線成功！\n\n目前同步追蹤：\n🎮 12 大台灣電商 PS5 / PS5 Pro（無溢價與合理同捆）\n👜 The Row Margaux Shoulder 12（Black / Dark Taupe 雙色）\n測試時間：${nowStr} (台灣時間)\n\n只要偵測到現貨，會第一時間發送搶購卡片通知您！`,
       },
     ],
   });

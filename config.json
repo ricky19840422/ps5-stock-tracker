@@ -40,7 +40,11 @@
   "notification": {
     "cooldownHours": 6,
     "priceDropRetriggerTwd": 300,
-    "maxItemsPerPush": 10
+    "maxItemsPerPush": 10,
+    "ps5RecipientEnvs": [
+      "LINE_USER_ID",
+      "LINE_USER_ID_2"
+    ]
   },
   "polling": {
     "enabled": true,
@@ -185,9 +189,12 @@
   "customWatchers": [
     {
       "id": "user2_therow",
-      "label": "好友追蹤 - The Row Margaux Shoulder 12",
+      "label": "The Row Margaux Shoulder 12 (雙色)",
       "enabled": true,
-      "recipientEnv": "LINE_USER_ID_2",
+      "recipientEnvs": [
+        "LINE_USER_ID",
+        "LINE_USER_ID_2"
+      ],
       "items": [
         {
           "store": "therow",
