@@ -17,50 +17,45 @@ const SOLD_OUT_PATTERNS = [
  */
 async function searchFridayApi(keyword, minConsolePrice) {
   const encoded = encodeURIComponent(keyword);
-  const endpoints = [
-    `https://mservice-event.shopping.friday.tw/api/search?keyword=${encoded}&page=1&size=30`,
-    `https://ec-m.shopping.friday.tw/api/search?q=${encoded}&page=1`,
-  ];
+  const url = `https://mservice-event.shopping.friday.tw/api/search?keyword=${encoded}&page=1&size=30`;
 
-  for (const url of endpoints) {
-    try {
-      const data = await fetchJson(url, {
-        timeoutMs: 6000,
-        headers: { Referer: `${FRIDAY_BASE}/` },
-      });
-      const list =
-        data?.payload?.products ||
-        data?.result?.products ||
-        data?.products ||
-        data?.data ||
-        [];
-      if (Array.isArray(list) && list.length > 0) {
-        return list
-          .map((p) => {
-            const id = String(p.pid || p.productId || p.id || '');
-            const title = p.name || p.title || '';
-            const price = parsePrice(p.price ?? p.memberPrice ?? p.salePrice);
-            const img = p.image_url || p.imageUrl || p.img || '';
-            const soldOut =
-              p.soldout === true ||
-              p.isSoldOut === true ||
-              p.qty === 0 ||
-              SOLD_OUT_PATTERNS.some((pat) => pat.test(title));
-            return {
-              store: 'friday',
-              id,
-              title: String(title).trim(),
-              price,
-              url: id ? `${FRIDAY_BASE}/product?pid=${id}` : '',
-              imageUrl: img.startsWith('http') ? img : '',
-              inStock: !soldOut,
-            };
-          })
-          .filter((item) => item.id && item.title && item.price >= minConsolePrice);
-      }
-    } catch (err) {
-      if (err.blocked) throw err;
+  try {
+    const data = await fetchJson(url, {
+      timeoutMs: 4500,
+      headers: { Referer: `${FRIDAY_BASE}/` },
+    });
+    const list =
+      data?.payload?.products ||
+      data?.result?.products ||
+      data?.products ||
+      data?.data ||
+      [];
+    if (Array.isArray(list) && list.length > 0) {
+      return list
+        .map((p) => {
+          const id = String(p.pid || p.productId || p.id || '');
+          const title = p.name || p.title || '';
+          const price = parsePrice(p.price ?? p.memberPrice ?? p.salePrice);
+          const img = p.image_url || p.imageUrl || p.img || '';
+          const soldOut =
+            p.soldout === true ||
+            p.isSoldOut === true ||
+            p.qty === 0 ||
+            SOLD_OUT_PATTERNS.some((pat) => pat.test(title));
+          return {
+            store: 'friday',
+            id,
+            title: String(title).trim(),
+            price,
+            url: id ? `${FRIDAY_BASE}/product?pid=${id}` : '',
+            imageUrl: img.startsWith('http') ? img : '',
+            inStock: !soldOut,
+          };
+        })
+        .filter((item) => item.id && item.title && item.price >= minConsolePrice);
     }
+  } catch (err) {
+    if (err.blocked) throw err;
   }
   return [];
 }
@@ -72,7 +67,7 @@ async function searchFridayHtml(keyword, minConsolePrice) {
   const encoded = encodeURIComponent(keyword);
   const url = `${FRIDAY_BASE}/ec/v2/search?q=${encoded}`;
   const html = await fetchText(url, {
-    timeoutMs: 8000,
+    timeoutMs: 4500,
     headers: { Referer: `${FRIDAY_BASE}/` },
   });
 

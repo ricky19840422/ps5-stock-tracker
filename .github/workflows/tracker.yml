@@ -33,7 +33,15 @@ jobs:
         with:
           node-version: '22'
 
+      - name: 快取依賴套件（大幅縮短開機空檔）
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package.json') }}
+
       - name: 安裝依賴套件
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         run: npm install --omit=dev
 
       - name: 還原上次通知去重狀態（節省 LINE 每月 200 則免費額度）

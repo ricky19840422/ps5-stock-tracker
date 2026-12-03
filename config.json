@@ -48,9 +48,9 @@
   },
   "polling": {
     "enabled": true,
-    "intervalSeconds": 45,
-    "maxDurationSeconds": 270,
-    "jitterSeconds": 5
+    "intervalSeconds": 30,
+    "maxDurationSeconds": 280,
+    "jitterSeconds": 3
   },
   "stores": {
     "pchome": {

@@ -65,7 +65,7 @@ async function runSingleScan(config, currentState, roundNumber) {
     `\n--- [第 ${roundNumber} 輪巡邏 | ${formatTaipeiTime()} 台灣時間] ---`
   );
 
-  // 1. 平行掃描所有已啟用的電商
+  // 1. 同步並發掃描：12 家 PS5 電商 + 所有自訂商品追蹤（如 The Row）同時起跑！
   const minConsolePrice = config.pricing.minConsolePrice ?? 13000;
   const enabledEntries = Object.entries(config.stores || {}).filter(
     ([name, cfg]) => cfg?.enabled && SCRAPERS[name]
@@ -86,8 +86,25 @@ async function runSingleScan(config, currentState, roundNumber) {
     }
   });
 
-  const settled = await Promise.all(scanJobs);
-  const allProducts = settled.flat();
+  const enabledCustomWatchers = (config.customWatchers || []).filter(
+    (w) => w?.enabled
+  );
+  const customJobs = enabledCustomWatchers.map(async (watcher) => {
+    const start = Date.now();
+    try {
+      const scanned = await scanCustomWatcher(watcher);
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+      return { watcher, scanned, elapsed, error: null };
+    } catch (err) {
+      return { watcher, scanned: [], elapsed: '0.0', error: err };
+    }
+  });
+
+  const [settledStores, settledCustom] = await Promise.all([
+    Promise.all(scanJobs),
+    Promise.all(customJobs),
+  ]);
+  const allProducts = settledStores.flat();
 
   // 2. 透過防溢價 & 合理原價同捆組引擎進行過濾
   const qualified = [];
@@ -176,56 +193,54 @@ async function runSingleScan(config, currentState, roundNumber) {
     );
   }
 
-  // 5. 掃描自訂指定商品追蹤清單（支援單人或多人同步推播）
+  // 5. 處理並發完成的自訂商品追蹤清單（支援單人或多人同步推播）
   const nextCustomStates = { ...(currentState.custom || {}) };
-  for (const watcher of config.customWatchers || []) {
-    if (!watcher?.enabled) continue;
+  for (const { watcher, scanned, elapsed, error } of settledCustom) {
+    if (error) {
+      console.warn(`[custom:${watcher.id}] 掃描異常：${error.message}`);
+      continue;
+    }
     const recipientIds = resolveRecipientIds(
       watcher.recipientEnvs || watcher.recipientEnv
     );
-    try {
-      const scanned = await scanCustomWatcher(watcher);
-      const watcherQualified = scanned.filter((p) => p.qualified);
+    const watcherQualified = scanned.filter((p) => p.qualified);
+    console.log(
+      `[custom:${watcher.id}] ${watcher.label}：掃描 ${scanned.length} 筆 → ${watcherQualified.length} 筆有貨（耗時 ${elapsed}s）`
+    );
+    for (const p of scanned) {
       console.log(
-        `[custom:${watcher.id}] ${watcher.label}：掃描 ${scanned.length} 筆 → ${watcherQualified.length} 筆有貨`
+        `  ${p.inStock ? '🟢 有貨' : '⚪ 缺貨'} [${p.store}] ${p.currency || ''} ${p.price || ''} | ${p.title}`
       );
-      for (const p of scanned) {
+    }
+
+    if (dryRun) continue;
+
+    const prevWatcherState = nextCustomStates[watcher.id] || { items: {} };
+    const { toNotify: customNotify, nextState: updatedWatcherState } =
+      filterAndRecordNotifications(
+        prevWatcherState,
+        watcherQualified,
+        scanned,
+        config.notification
+      );
+    nextCustomStates[watcher.id] = updatedWatcherState;
+
+    if (customNotify.length > 0) {
+      if (!lineToken || recipientIds.length === 0) {
+        console.warn(
+          `⚠️ [${watcher.id}] 發現有貨，但尚未設定接收者 User ID，無法推播！`
+        );
+      } else {
+        await notifyStockFound({
+          token: lineToken,
+          userIds: recipientIds,
+          items: customNotify,
+          maxItems: config.notification.maxItemsPerPush ?? 10,
+        });
         console.log(
-          `  ${p.inStock ? '🟢 有貨' : '⚪ 缺貨'} [${p.store}] ${p.currency || ''} ${p.price || ''} | ${p.title}`
+          `✅ 已推播 ${customNotify.length} 筆 [${watcher.label}] 給 ${recipientIds.length} 位接收者！`
         );
       }
-
-      if (dryRun) continue;
-
-      const prevWatcherState = nextCustomStates[watcher.id] || { items: {} };
-      const { toNotify: customNotify, nextState: updatedWatcherState } =
-        filterAndRecordNotifications(
-          prevWatcherState,
-          watcherQualified,
-          scanned,
-          config.notification
-        );
-      nextCustomStates[watcher.id] = updatedWatcherState;
-
-      if (customNotify.length > 0) {
-        if (!lineToken || recipientIds.length === 0) {
-          console.warn(
-            `⚠️ [${watcher.id}] 發現有貨，但尚未設定接收者 User ID，無法推播！`
-          );
-        } else {
-          await notifyStockFound({
-            token: lineToken,
-            userIds: recipientIds,
-            items: customNotify,
-            maxItems: config.notification.maxItemsPerPush ?? 10,
-          });
-          console.log(
-            `✅ 已推播 ${customNotify.length} 筆 [${watcher.label}] 給 ${recipientIds.length} 位接收者！`
-          );
-        }
-      }
-    } catch (err) {
-      console.warn(`[custom:${watcher.id}] 掃描異常：${err.message}`);
     }
   }
 
@@ -299,14 +314,14 @@ async function main() {
 
     if (!loopEnabled) break;
 
-    // 計算距離下一輪需要等待的秒數（保持約每 45 秒巡邏一次 + 隨機微幅抖動）
+    // 計算距離下一輪需要等待的秒數（保持約每 30 秒高頻巡邏一次 + 隨機微幅抖動）
     const randomJitter = Math.floor(Math.random() * (jitterSec + 1));
     const waitSec =
-      Math.max(15, intervalSec - Math.round(elapsedMs / 1000)) + randomJitter;
+      Math.max(10, intervalSec - Math.round(elapsedMs / 1000)) + randomJitter;
     const totalElapsedSec = (Date.now() - jobStartMs) / 1000;
 
-    // 預留約 25 秒給下一輪掃描與最後儲存 Cache，避免超過 5 分鐘交棒時間
-    if (totalElapsedSec + waitSec + 25 > maxDurationSec) {
+    // 預留約 20 秒給下一輪掃描與最後儲存 Cache，無縫銜接下一個 5 分鐘排程
+    if (totalElapsedSec + waitSec + 20 > maxDurationSec) {
       console.log(
         `\n🏁 本次雲端巡邏已完成共 ${round} 輪（總耗時 ${totalElapsedSec.toFixed(0)}s），安全存檔交棒給下一個排程！`
       );

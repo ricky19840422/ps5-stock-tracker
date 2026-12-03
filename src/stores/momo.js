@@ -266,29 +266,37 @@ export async function scrapeMomo(storeConfig, minConsolePrice = 13000) {
     await sleep(500);
   }
 
-  // 對價格落在合理區間的前 8 筆候選商品做單頁真實庫存驗證（避免搜尋快取假有貨）
+  // 對價格落在合理區間的前 8 筆候選商品做並發單頁真實庫存驗證（大幅加速單輪耗時）
+  const toVerify = [];
   const results = [];
-  let verifiedCount = 0;
   for (const item of candidates.values()) {
-    if (item.needsDetailVerify && item.price <= 36000 && verifiedCount < 8) {
-      verifiedCount += 1;
-      try {
-        const detail = await verifyMomoProduct(item.id, item.title);
-        results.push({
-          ...item,
-          title: detail.title || item.title,
-          price: detail.price || item.price,
-          imageUrl: detail.imageUrl || item.imageUrl,
-          inStock: detail.inStock,
-        });
-      } catch {
-        // 驗證頁若被限流，保留原始搜尋結果
-        results.push(item);
-      }
-      await sleep(500);
+    if (item.needsDetailVerify && item.price <= 36000 && toVerify.length < 8) {
+      toVerify.push(item);
     } else {
       results.push(item);
     }
+  }
+
+  for (let i = 0; i < toVerify.length; i += 3) {
+    const batch = toVerify.slice(i, i + 3);
+    const verifiedBatch = await Promise.all(
+      batch.map(async (item) => {
+        try {
+          const detail = await verifyMomoProduct(item.id, item.title);
+          return {
+            ...item,
+            title: detail.title || item.title,
+            price: detail.price || item.price,
+            imageUrl: detail.imageUrl || item.imageUrl,
+            inStock: detail.inStock,
+          };
+        } catch {
+          return item;
+        }
+      })
+    );
+    results.push(...verifiedBatch);
+    if (i + 3 < toVerify.length) await sleep(250);
   }
 
   return results;
