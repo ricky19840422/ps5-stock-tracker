@@ -189,12 +189,23 @@
   "customWatchers": [
     {
       "id": "user2_therow",
-      "label": "The Row Margaux Shoulder 12 (雙色)",
+      "label": "The Row Margaux Shoulder 12 (全色系自動追蹤)",
       "enabled": true,
       "recipientEnvs": [
         "LINE_USER_ID",
         "LINE_USER_ID_2"
       ],
+      "autoDiscover": {
+        "seedUrls": [
+          "https://www.therow.com/en-ap/products/margaux-shoulder-12-black",
+          "https://www.therow.com/en-ap/search?q=margaux+shoulder+12"
+        ],
+        "hrefPattern": "/en-ap/products/margaux-shoulder-12[a-z0-9-]*",
+        "origin": "https://www.therow.com",
+        "store": "therow",
+        "currency": "USD",
+        "useBrowser": true
+      },
       "items": [
         {
           "store": "therow",

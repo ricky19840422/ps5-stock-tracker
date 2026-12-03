@@ -23,6 +23,48 @@ const SOLD_OUT_RE = /\b(sold\s*out|out\s*of\s*stock|notify\s*me|waitlist|unavail
 const IN_STOCK_RE = /\b(add\s*to\s*bag|add\s*to\s*cart|buy\s*now|in\s*stock)\b|加入購物車|立即購買/i;
 
 /**
+ * 從網頁原始碼自動探索符合規則的新顏色/新款商品網址
+ */
+export function discoverMatchingUrlsFromHtml(html, autoDiscover) {
+  if (!html || !autoDiscover?.hrefPattern || !autoDiscover?.origin) return [];
+  const regex = new RegExp(autoDiscover.hrefPattern, 'gi');
+  const matches = html.match(regex) || [];
+  const origin = autoDiscover.origin.replace(/\/$/, '');
+  const unique = new Set();
+
+  for (const rawPath of matches) {
+    const cleanPath = rawPath.split(/[?#"'\\<>\s]/)[0].replace(/\/$/, '');
+    if (!cleanPath) continue;
+    const fullUrl = cleanPath.startsWith('http')
+      ? cleanPath
+      : `${origin}${cleanPath.startsWith('/') ? '' : '/'}${cleanPath}`;
+    unique.add(fullUrl);
+  }
+
+  return [...unique];
+}
+
+function buildDiscoveredItem(url, autoDiscover) {
+  const slug = url.split('/').filter(Boolean).pop() || url;
+  const colorRaw = slug.replace(/^margaux-shoulder-12-?/i, '').replace(/-/g, ' ').trim();
+  const colorLabel = colorRaw
+    ? colorRaw.replace(/\b\w/g, (c) => c.toUpperCase())
+    : '新色';
+
+  return {
+    store: autoDiscover.store || 'custom',
+    id: slug,
+    name: '', // 讓解析器從官網標題讀取完整品名
+    variantLabel: `✨ 新色 ${colorLabel}`,
+    badge: '✨ 官網新色現貨上架！',
+    url,
+    currency: autoDiscover.currency || 'USD',
+    useBrowser: autoDiscover.useBrowser !== false,
+    maxPrice: autoDiscover.maxPrice,
+  };
+}
+
+/**
  * 從商品頁 HTML（Schema.org JSON-LD + meta + 按鈕文字）解析價格與真實庫存
  */
 export function parseGenericProductHtml(html, watchItem) {
@@ -77,10 +119,13 @@ export function parseGenericProductHtml(html, watchItem) {
     }
   });
 
+  const ogTitle = $('meta[property="og:title"]').attr('content')?.trim() || '';
+  const pageTitle = $('title').first().text().trim();
   const title =
     watchItem.name ||
+    ogTitle ||
+    (pageTitle ? pageTitle.replace(/\s*[–|-]\s*The Row$/i, '').trim() : '') ||
     ldTitle ||
-    $('meta[property="og:title"]').attr('content')?.trim() ||
     $('h1').first().text().trim() ||
     watchItem.id;
 
@@ -134,18 +179,26 @@ export function parseGenericProductHtml(html, watchItem) {
 }
 
 /**
- * 透過標準 HTTP fetch 嘗試讀取，若網站阻擋非瀏覽器 TLS（如 429/403）則交由 Playwright 系統 Chrome 讀取
+ * 透過系統 Chrome 讀取頁面，並支援一邊讀取一邊自動探索「新顏色／新上架」網址加入本輪檢查
  */
-async function fetchHtmlWithOptionalBrowser(urlsNeedingBrowser) {
+async function fetchHtmlWithBrowserAndDiscover(initialItems, autoDiscover) {
   const htmlMap = new Map();
-  if (urlsNeedingBrowser.length === 0) return htmlMap;
+  const discoveredItems = [];
+  const knownUrls = new Set(initialItems.map((i) => i.url.replace(/\/$/, '')));
+  const extraSeedUrls = (autoDiscover?.seedUrls || [])
+    .map((u) => u.replace(/\/$/, ''))
+    .filter((u) => !knownUrls.has(u));
+
+  if (initialItems.length === 0 && extraSeedUrls.length === 0) {
+    return { htmlMap, discoveredItems };
+  }
 
   let playwrightCore;
   try {
     playwrightCore = await import('playwright-core');
   } catch (err) {
     console.warn(`[custom] 未安裝 playwright-core，無法啟動瀏覽器檢查：${err.message}`);
-    return htmlMap;
+    return { htmlMap, discoveredItems };
   }
 
   const executablePath = findChromeExecutable();
@@ -164,9 +217,9 @@ async function fetchHtmlWithOptionalBrowser(urlsNeedingBrowser) {
     });
     const page = await context.newPage();
 
-    for (const item of urlsNeedingBrowser) {
+    const loadUrl = async (url, label) => {
       try {
-        const resp = await page.goto(item.url, {
+        const resp = await page.goto(url, {
           waitUntil: 'domcontentloaded',
           timeout: 25000,
         });
@@ -176,15 +229,62 @@ async function fetchHtmlWithOptionalBrowser(urlsNeedingBrowser) {
 
         if (isBlockedResponse(status, html)) {
           console.warn(
-            `[custom:${item.id}] 網站回傳驗證或阻擋 (HTTP ${status})，安全略過不繞過。`
+            `[custom:${label}] 網站回傳驗證或阻擋 (HTTP ${status})，安全略過不繞過。`
           );
-          continue;
+          return null;
         }
-        htmlMap.set(item.url, html);
+        return html;
       } catch (err) {
-        console.warn(`[custom:${item.id}] 瀏覽器讀取失敗：${err.message}`);
+        console.warn(`[custom:${label}] 瀏覽器讀取失敗：${err.message}`);
+        return null;
       }
-      await sleep(800);
+    };
+
+    const enqueueDiscoveredFrom = (html) => {
+      if (!html || !autoDiscover) return;
+      const foundUrls = discoverMatchingUrlsFromHtml(html, autoDiscover);
+      for (const newUrl of foundUrls) {
+        const clean = newUrl.replace(/\/$/, '');
+        if (!knownUrls.has(clean)) {
+          knownUrls.add(clean);
+          const item = buildDiscoveredItem(clean, autoDiscover);
+          discoveredItems.push(item);
+          queue.push(item);
+          console.log(`[custom:autoDiscover] ✨ 偵測到新顏色商品頁：${clean}`);
+        }
+      }
+    };
+
+    // 1. 先掃描既有的指定顏色頁面（頁面上的色票區會自動帶出任何新上架顏色！）
+    const queue = [...initialItems];
+    let idx = 0;
+    while (idx < queue.length && idx < 15) {
+      const item = queue[idx++];
+      const html = await loadUrl(item.url, item.id);
+      if (html) {
+        htmlMap.set(item.url, html);
+        enqueueDiscoveredFrom(html);
+      }
+      await sleep(700);
+    }
+
+    // 2. 額外掃描搜尋種子頁（若官網把新色獨立上架未掛到舊色票區，也能從搜尋頁抓到！）
+    for (const seedUrl of extraSeedUrls) {
+      const seedHtml = await loadUrl(seedUrl, 'discover-seed');
+      if (seedHtml) {
+        enqueueDiscoveredFrom(seedHtml);
+      }
+      await sleep(700);
+    }
+
+    // 3. 若從搜尋種子頁發現全新顏色，立刻補抓該新色的商品頁確認庫存！
+    while (idx < queue.length && idx < 15) {
+      const item = queue[idx++];
+      const html = await loadUrl(item.url, item.id);
+      if (html) {
+        htmlMap.set(item.url, html);
+      }
+      await sleep(700);
     }
   } catch (err) {
     console.warn(`[custom] 無法啟動系統 Chrome：${err.message}`);
@@ -194,16 +294,18 @@ async function fetchHtmlWithOptionalBrowser(urlsNeedingBrowser) {
     }
   }
 
-  return htmlMap;
+  return { htmlMap, discoveredItems };
 }
 
 /**
- * 執行某位使用者的自訂商品網址清單監控
+ * 執行自訂商品網址清單監控（含自動探索新顏色）
  */
 export async function scanCustomWatcher(watcher) {
   const items = watcher.items || [];
+  const autoDiscover = watcher.autoDiscover || null;
   const results = [];
   const browserQueue = [];
+  const allDefs = new Map(items.map((i) => [i.url, i]));
 
   for (const item of items) {
     if (item.useBrowser) {
@@ -225,9 +327,15 @@ export async function scanCustomWatcher(watcher) {
     await sleep(350);
   }
 
-  if (browserQueue.length > 0) {
-    const htmlMap = await fetchHtmlWithOptionalBrowser(browserQueue);
-    for (const item of browserQueue) {
+  if (browserQueue.length > 0 || autoDiscover) {
+    const { htmlMap, discoveredItems } = await fetchHtmlWithBrowserAndDiscover(
+      browserQueue,
+      autoDiscover
+    );
+
+    const combinedBrowserItems = [...browserQueue, ...discoveredItems];
+    for (const item of combinedBrowserItems) {
+      allDefs.set(item.url, item);
       const html = htmlMap.get(item.url);
       if (html) {
         results.push(parseGenericProductHtml(html, item));
@@ -237,7 +345,7 @@ export async function scanCustomWatcher(watcher) {
 
   // 若有設定 maxPrice，過濾超過預算的商品
   return results.map((prod) => {
-    const watchDef = items.find((i) => i.url === prod.url);
+    const watchDef = allDefs.get(prod.url);
     const maxPrice = watchDef?.maxPrice;
     const withinBudget = !maxPrice || prod.price <= 0 || prod.price <= maxPrice;
     return {
