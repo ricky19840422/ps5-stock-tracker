@@ -2,8 +2,8 @@ name: PS5 / PS5 Pro 無溢價庫存追蹤
 
 on:
   schedule:
-    # 每 5 分鐘自動執行一次（GitHub Actions 免費排程最短間隔）
-    - cron: '*/5 * * * *'
+    # 錯開整點/整5分尖峰（每5分鐘執行一次，強制重新向 GitHub 註冊排程）
+    - cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *'
   workflow_dispatch:
     inputs:
       send_test_message:

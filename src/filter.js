@@ -207,6 +207,11 @@ export function detectConsoleModel(title) {
 export function isConsoleListing(title) {
   const normalized = title.replace(/\s+/g, ' ').trim();
 
+  // 排除第三方店家把「PS5 Pro」與「PS5 Slim」寫在同一標題的多規格引流賣場（列表價常為低規價）
+  if (/ps\s*5\s*pro/i.test(normalized) && /ps\s*5\s*slim/i.test(normalized)) {
+    return { ok: false, reason: '排除多機型混賣引流賣場（同時含 Pro 與 Slim）' };
+  }
+
   for (const pattern of HARD_EXCLUDE_PATTERNS) {
     if (pattern.test(normalized)) {
       return { ok: false, reason: `排除非主機/二手關鍵字 (${pattern.source})` };

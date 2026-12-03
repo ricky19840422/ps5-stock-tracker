@@ -131,6 +131,7 @@ test('過濾周邊配件、SSD、電視、PS Portal 與二手福利品', () => {
     { title: 'Sony 55吋 4K 電視 PS5 最佳搭檔', price: 24900 },
     { title: '【福利品】PS5 Pro 2TB 主機 台灣公司貨', price: 25000 },
     { title: 'PlayStation VR2 PSVR2 頭戴裝置 PS5', price: 18880 },
+    { title: '【就是要玩】現貨 PS5 PRO 主機 台灣公司貨 SONY PS5 Slim主機 光碟版/數位版', price: 27980 },
   ];
 
   for (const item of nonConsoles) {

@@ -169,21 +169,46 @@ async function verifyMomoProduct(code, fallbackTitle = '') {
   const $ = cheerio.load(html);
   const title =
     $('meta[property="og:title"]').attr('content')?.trim() ||
+    $('meta[name="og:title"]').attr('content')?.trim() ||
     $('#goodsName, .prdName, h1').first().text().trim() ||
     fallbackTitle;
   const priceText =
+    $('meta[name="product:price:amount"]').attr('content') ||
     $('meta[property="product:price:amount"]').attr('content') ||
     $('.priceArea .price, .special .price, .price').first().text() ||
     '';
   const price = parsePrice(priceText);
-  const imageUrl = $('meta[property="og:image"]').attr('content') || '';
+  const imageUrl =
+    $('meta[property="og:image"]').attr('content') ||
+    $('meta[name="og:image"]').attr('content') ||
+    '';
 
-  const buyAreaText =
-    $('.buyBtn, #buy_yes, #buy_no, .btnArea, .fixedBtn, button').text() ||
-    html.slice(0, 30000);
+  // 1. 優先讀取 momo 官方標準 meta 庫存標籤（最準確，不受折價券/隱藏按鈕文字干擾）
+  const availability = (
+    $('meta[name="product:availability"]').attr('content') ||
+    $('meta[property="product:availability"]').attr('content') ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
 
-  const hasSoldOut = SOLD_OUT_PATTERNS.some((p) => p.test(buyAreaText));
-  const hasBuyBtn = IN_STOCK_PATTERNS.some((p) => p.test(buyAreaText));
+  let inStock = false;
+  if (availability === 'in stock' || availability === 'instock') {
+    inStock = true;
+  } else if (availability === 'out of stock' || availability === 'outofstock') {
+    inStock = false;
+  } else {
+    // 2. 備援：解析內嵌 Next.js JSON 中的 goodsStock 或未停用的購買按鈕
+    const stockMatch = html.match(/\\"goodsStock\\":\\"(\d+)\\"/);
+    if (stockMatch) {
+      inStock = Number(stockMatch[1]) > 0;
+    } else {
+      const enabledBtnText = $('button:not([disabled]), a.buyBtn').text();
+      const hasSoldOut = SOLD_OUT_PATTERNS.some((p) => p.test(enabledBtnText));
+      const hasBuyBtn = IN_STOCK_PATTERNS.some((p) => p.test(enabledBtnText));
+      inStock = hasBuyBtn && !hasSoldOut;
+    }
+  }
 
   return {
     store: 'momo',
@@ -192,7 +217,7 @@ async function verifyMomoProduct(code, fallbackTitle = '') {
     price,
     url: `https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=${code}`,
     imageUrl,
-    inStock: hasBuyBtn && !hasSoldOut,
+    inStock,
   };
 }
 

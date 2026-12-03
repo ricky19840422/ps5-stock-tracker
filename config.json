@@ -53,7 +53,8 @@
       "enabled": true,
       "keywords": [
         "PS5 Pro 主機",
-        "PS5 Slim 主機"
+        "PS5 Slim 主機",
+        "PS5 主機"
       ],
       "watchUrls": []
     },
@@ -61,9 +62,19 @@
       "enabled": true,
       "keywords": [
         "PS5 Pro 主機",
-        "PS5 Slim 主機"
+        "PS5 Slim 主機",
+        "PS5 主機"
       ],
-      "watchUrls": []
+      "watchUrls": [
+        {
+          "name": "momo 官方 - PS5 Slim 光碟版主機 (CFI-2118A01)",
+          "url": "https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=14881502"
+        },
+        {
+          "name": "momo 官方 - PS5 Slim 數位版主機 (CFI-2118B01)",
+          "url": "https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=14882040"
+        }
+      ]
     },
     "sony": {
       "enabled": true,
