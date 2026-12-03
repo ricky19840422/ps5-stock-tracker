@@ -9,6 +9,7 @@ import {
   notifyStockFound,
   sendTestNotification,
 } from './notifier/line.js';
+import { scanCustomWatcher } from './customWatchers.js';
 import { sleep } from './stores/http.js';
 import { scrapePchome } from './stores/pchome.js';
 import { scrapeMomo } from './stores/momo.js';
@@ -139,13 +140,8 @@ async function runSingleScan(config, currentState, roundNumber) {
     `🔔 去重後本輪需推播筆數：${toNotify.length}（已通知過且冷卻中的商品會自動略過）`
   );
 
-  if (dryRun) {
-    console.log('ℹ️ Dry-Run 模式結束：未發送 LINE 推播、未寫入狀態檔。');
-    return { nextState: currentState, elapsedMs: Date.now() - roundStart };
-  }
-
   // 4. 一發現無溢價現貨，當秒立刻推播 LINE（不等待後續巡邏）
-  if (toNotify.length > 0) {
+  if (!dryRun && toNotify.length > 0) {
     if (!lineToken || !lineUserId) {
       throw new Error(
         '發現無溢價現貨，但尚未設定 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID，無法推送！'
@@ -163,10 +159,71 @@ async function runSingleScan(config, currentState, roundNumber) {
     );
   }
 
-  // 5. 每輪即時寫入最新狀態，確保中斷也不重複推播
-  saveState(statePath, nextState);
+  // 5. 掃描其他使用者的自訂指定商品追蹤清單（完全分流通知，互不干擾）
+  const nextCustomStates = { ...(currentState.custom || {}) };
+  for (const watcher of config.customWatchers || []) {
+    if (!watcher?.enabled) continue;
+    const recipientId = (process.env[watcher.recipientEnv] || '').trim();
+    try {
+      const scanned = await scanCustomWatcher(watcher);
+      const watcherQualified = scanned.filter((p) => p.qualified);
+      console.log(
+        `[custom:${watcher.id}] ${watcher.label}：掃描 ${scanned.length} 筆 → ${watcherQualified.length} 筆有貨`
+      );
+      for (const p of scanned) {
+        console.log(
+          `  ${p.inStock ? '🟢 有貨' : '⚪ 缺貨'} [${p.store}] ${p.currency || ''} ${p.price || ''} | ${p.title}`
+        );
+      }
 
-  return { nextState, elapsedMs: Date.now() - roundStart };
+      if (dryRun) continue;
+
+      const prevWatcherState = nextCustomStates[watcher.id] || { items: {} };
+      const { toNotify: customNotify, nextState: updatedWatcherState } =
+        filterAndRecordNotifications(
+          prevWatcherState,
+          watcherQualified,
+          scanned,
+          config.notification
+        );
+      nextCustomStates[watcher.id] = updatedWatcherState;
+
+      if (customNotify.length > 0) {
+        if (!lineToken || !recipientId) {
+          console.warn(
+            `⚠️ [${watcher.id}] 發現有貨，但尚未設定 ${watcher.recipientEnv}，無法推播給該使用者！`
+          );
+        } else {
+          await notifyStockFound({
+            token: lineToken,
+            userId: recipientId,
+            items: customNotify,
+            maxItems: config.notification.maxItemsPerPush ?? 10,
+          });
+          console.log(
+            `✅ 已單獨推播 ${customNotify.length} 筆 [${watcher.label}] 給 ${watcher.recipientEnv}！`
+          );
+        }
+      }
+    } catch (err) {
+      console.warn(`[custom:${watcher.id}] 掃描異常：${err.message}`);
+    }
+  }
+
+  if (dryRun) {
+    console.log('ℹ️ Dry-Run 模式結束：未發送 LINE 推播、未寫入狀態檔。');
+    return { nextState: currentState, elapsedMs: Date.now() - roundStart };
+  }
+
+  const mergedNextState = {
+    ...nextState,
+    custom: nextCustomStates,
+  };
+
+  // 6. 每輪即時寫入最新狀態，確保中斷也不重複推播
+  saveState(statePath, mergedNextState);
+
+  return { nextState: mergedNextState, elapsedMs: Date.now() - roundStart };
 }
 
 async function main() {

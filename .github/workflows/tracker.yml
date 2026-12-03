@@ -48,6 +48,7 @@ jobs:
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          LINE_USER_ID_2: ${{ secrets.LINE_USER_ID_2 }}
           SEND_TEST_MESSAGE: ${{ inputs.send_test_message || 'false' }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: npm start

@@ -13,6 +13,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "cheerio": "^1.0.0"
+    "cheerio": "^1.0.0",
+    "playwright-core": "^1.50.0"
   }
 }

@@ -36,3 +36,22 @@ test('多筆商品應合併成單一 LINE Flex Carousel 訊息（只扣 1 則額
     'https://24h.pchome.com.tw/prod/P1'
   );
 });
+
+test('支援外幣（如 The Row USD）單筆卡片格式', () => {
+  const msg = buildLineFlexMessage([
+    {
+      store: 'therow',
+      id: 'margaux-shoulder-12-black',
+      title: 'The Row Margaux Shoulder 12 Bag (Black 黑色)',
+      price: 4900,
+      currency: 'USD',
+      modelLabel: 'Black 黑色',
+      badge: '✅ 官網現貨上架！',
+      notifyReason: '補貨上架！',
+      url: 'https://www.therow.com/en-ap/products/margaux-shoulder-12-black',
+    },
+  ]);
+  assert.equal(msg.type, 'flex');
+  assert.equal(msg.contents.type, 'bubble');
+  assert.match(msg.altText, /USD \$4,900/);
+});

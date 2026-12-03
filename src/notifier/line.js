@@ -13,7 +13,18 @@ const STORE_META = {
   senao: { label: '神腦生活', color: '#005BAC' },
   friday: { label: 'friDay 購物', color: '#00A0E9' },
   elifemall: { label: '全國電子', color: '#D7000F' },
+  therow: { label: 'The Row 官網', color: '#1A1A1A' },
+  custom: { label: '指定追蹤', color: '#2B5B84' },
 };
+
+function formatPriceText(price, currency = 'TWD') {
+  const num = Number(price);
+  if (!Number.isFinite(num) || num <= 0) return '依官網售價';
+  if (currency && currency.toUpperCase() !== 'TWD' && currency !== 'NT$') {
+    return `${currency.toUpperCase()} $${num.toLocaleString()}`;
+  }
+  return `NT$ ${num.toLocaleString()}`;
+}
 
 function truncate(text, maxLen) {
   if (!text) return '';
@@ -66,7 +77,7 @@ export function buildProductBubble(item) {
       contents: [
         {
           type: 'text',
-          text: `NT$ ${Number(item.price).toLocaleString()}`,
+          text: formatPriceText(item.price, item.currency),
           size: 'xl',
           weight: 'bold',
           color: '#D93025',
@@ -153,8 +164,8 @@ export function buildLineFlexMessage(items) {
   const first = capped[0];
   const altText =
     capped.length === 1
-      ? `🎮 PS5有貨！${STORE_META[first.store]?.label || first.store} NT$${first.price.toLocaleString()} - ${truncate(first.title, 40)}`
-      : `🎮 發現 ${capped.length} 筆無溢價 PS5 / PS5 Pro 有貨！立即查看`;
+      ? `🔔 有貨通知！${STORE_META[first.store]?.label || first.store} ${formatPriceText(first.price, first.currency)} - ${truncate(first.title, 40)}`
+      : `🔔 發現 ${capped.length} 筆追蹤商品補貨上架！立即查看`;
 
   const contents =
     capped.length === 1

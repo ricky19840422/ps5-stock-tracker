@@ -181,5 +181,33 @@
       ],
       "watchUrls": []
     }
-  }
+  },
+  "customWatchers": [
+    {
+      "id": "user2_therow",
+      "label": "好友追蹤 - The Row Margaux Shoulder 12",
+      "enabled": true,
+      "recipientEnv": "LINE_USER_ID_2",
+      "items": [
+        {
+          "store": "therow",
+          "id": "margaux-shoulder-12-black",
+          "name": "The Row Margaux Shoulder 12 Bag (Black 黑色)",
+          "variantLabel": "Black 黑色",
+          "url": "https://www.therow.com/en-ap/products/margaux-shoulder-12-black",
+          "currency": "USD",
+          "useBrowser": true
+        },
+        {
+          "store": "therow",
+          "id": "margaux-shoulder-12-brown",
+          "name": "The Row Margaux Shoulder 12 Bag (Dark Taupe 深灰褐)",
+          "variantLabel": "Dark Taupe 深灰褐",
+          "url": "https://www.therow.com/en-ap/products/margaux-shoulder-12-brown",
+          "currency": "USD",
+          "useBrowser": true
+        }
+      ]
+    }
+  ]
 }

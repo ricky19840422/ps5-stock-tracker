@@ -9,17 +9,18 @@ const STALE_DAYS = 30;
 export function loadState(statePath) {
   try {
     if (!fs.existsSync(statePath)) {
-      return { items: {}, lastRunAt: null };
+      return { items: {}, custom: {}, lastRunAt: null };
     }
     const raw = fs.readFileSync(statePath, 'utf8');
     const parsed = JSON.parse(raw);
     return {
       items: parsed.items && typeof parsed.items === 'object' ? parsed.items : {},
+      custom: parsed.custom && typeof parsed.custom === 'object' ? parsed.custom : {},
       lastRunAt: parsed.lastRunAt || null,
     };
   } catch (err) {
     console.warn(`[state] 無法讀取狀態檔，將重新初始化：${err.message}`);
-    return { items: {}, lastRunAt: null };
+    return { items: {}, custom: {}, lastRunAt: null };
   }
 }
 
