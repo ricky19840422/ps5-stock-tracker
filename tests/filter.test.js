@@ -46,6 +46,33 @@ test('放行原價無溢價單主機', () => {
   );
   assert.equal(slimDiscOk.qualified, true);
   assert.equal(slimDiscOk.modelKey, 'ps5_slim_disc');
+
+  const limitedOk = evaluateProduct(
+    {
+      store: 'momo',
+      id: '15597095',
+      title: '【SONY 索尼】New PlayStation 5 數位版主機《漫威金鋼狼》戰鬥黃色限量版(PS5 Slim/CFI-2118B01)',
+      price: 19989,
+      inStock: true,
+      url: 'https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=15597095',
+    },
+    pricing
+  );
+  assert.equal(limitedOk.qualified, true);
+  assert.match(limitedOk.badge, /限量/);
+
+  const scalpedLimited = evaluateProduct(
+    {
+      store: 'momo',
+      id: 'SCALP_LE',
+      title: 'PS5 數位版主機《漫威金鋼狼》限量版',
+      price: 26900,
+      inStock: true,
+      url: 'https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=999999',
+    },
+    pricing
+  );
+  assert.equal(scalpedLimited.qualified, false);
 });
 
 test('過濾黃牛溢價單主機', () => {

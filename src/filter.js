@@ -324,6 +324,9 @@ export function analyzeBundle(title, modelKey, pricingConfig) {
  * }} product
  * @param {object} pricingConfig
  */
+const LIMITED_EDITION_PATTERN =
+  /限量版|特仕版|特別版|紀念版|限定版|30週年|30周年|limited\s*edition/i;
+
 export function evaluateProduct(product, pricingConfig) {
   if (!product || !product.title) {
     return { qualified: false, reason: '商品資料不完整' };
@@ -363,12 +366,19 @@ export function evaluateProduct(product, pricingConfig) {
   }
 
   const bundleInfo = analyzeBundle(product.title, modelKey, pricingConfig);
+  const isLimitedEdition = LIMITED_EDITION_PATTERN.test(product.title);
+  const limitedExtra = isLimitedEdition
+    ? Number(pricingConfig.limitedEditionExtra ?? 2500)
+    : 0;
+  const standaloneCap = modelSpec.maxStandalonePrice + limitedExtra;
 
-  // 情境 1：單主機（或同捆價本身就直接 <= 單主機原價上限，超划算！）
-  if (price <= modelSpec.maxStandalonePrice) {
+  // 情境 1：單主機（含官方限量／特仕版，或同捆價本身就低於單機上限）
+  if (price <= standaloneCap) {
     const diff = price - modelSpec.msrp;
     const badge = bundleInfo.isBundle
       ? `🔥 超值同捆（低於單機上限）`
+      : isLimitedEdition
+      ? `✨ 官方限量／特仕版無溢價`
       : diff <= 0
       ? `✅ 官方原價以下`
       : `✅ 單主機無溢價`;
@@ -379,7 +389,7 @@ export function evaluateProduct(product, pricingConfig) {
       isBundle: bundleInfo.isBundle,
       addons: bundleInfo.addons,
       msrp: modelSpec.msrp,
-      maxAllowedPrice: modelSpec.maxStandalonePrice,
+      maxAllowedPrice: standaloneCap,
       badge,
       reason: `${badge}（售價 NT$${price.toLocaleString()} / 參考原價 NT$${modelSpec.msrp.toLocaleString()}）`,
     };
@@ -391,7 +401,7 @@ export function evaluateProduct(product, pricingConfig) {
       qualified: false,
       modelKey,
       modelLabel: modelSpec.label,
-      reason: `單主機溢價（售價 NT$${price.toLocaleString()} > 上限 NT$${modelSpec.maxStandalonePrice.toLocaleString()}）`,
+      reason: `${isLimitedEdition ? '限量版' : '單主機'}溢價（售價 NT$${price.toLocaleString()} > 上限 NT$${standaloneCap.toLocaleString()}）`,
     };
   }
 

@@ -2,6 +2,7 @@
   "pricing": {
     "comment": "以下為台灣官方 2026 年建議售價與防溢價上限（單位：新台幣），您可隨時自行調整",
     "minConsolePrice": 13000,
+    "limitedEditionExtra": 2500,
     "models": {
       "ps5_pro": {
         "label": "PS5 Pro",
@@ -77,6 +78,10 @@
         {
           "name": "momo 官方 - PS5 Slim 數位版主機 (CFI-2118B01)",
           "url": "https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=14882040"
+        },
+        {
+          "name": "momo 官方 - PS5 Slim 數位版《漫威金鋼狼》戰鬥黃色限量版 (CFI-2118B01)",
+          "url": "https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=15597095"
         }
       ]
     },
