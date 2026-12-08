@@ -186,46 +186,5 @@
       "watchUrls": []
     }
   },
-  "customWatchers": [
-    {
-      "id": "user2_therow",
-      "label": "The Row Margaux Shoulder 12 (全色系自動追蹤)",
-      "enabled": true,
-      "recipientEnvs": [
-        "LINE_USER_ID",
-        "LINE_USER_ID_2"
-      ],
-      "autoDiscover": {
-        "seedUrls": [
-          "https://www.therow.com/en-ap/products/margaux-shoulder-12-black",
-          "https://www.therow.com/en-ap/search?q=margaux+shoulder+12"
-        ],
-        "hrefPattern": "/en-ap/products/margaux-shoulder-12[a-z0-9-]*",
-        "origin": "https://www.therow.com",
-        "store": "therow",
-        "currency": "USD",
-        "useBrowser": true
-      },
-      "items": [
-        {
-          "store": "therow",
-          "id": "margaux-shoulder-12-black",
-          "name": "The Row Margaux Shoulder 12 Bag (Black 黑色)",
-          "variantLabel": "Black 黑色",
-          "url": "https://www.therow.com/en-ap/products/margaux-shoulder-12-black",
-          "currency": "USD",
-          "useBrowser": true
-        },
-        {
-          "store": "therow",
-          "id": "margaux-shoulder-12-brown",
-          "name": "The Row Margaux Shoulder 12 Bag (Dark Taupe 深灰褐)",
-          "variantLabel": "Dark Taupe 深灰褐",
-          "url": "https://www.therow.com/en-ap/products/margaux-shoulder-12-brown",
-          "currency": "USD",
-          "useBrowser": true
-        }
-      ]
-    }
-  ]
+  "customWatchers": []
 }

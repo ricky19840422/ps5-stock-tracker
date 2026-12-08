@@ -256,7 +256,7 @@ export async function sendTestNotification({ token, userId, userIds }) {
     messages: [
       {
         type: 'text',
-        text: `✅ 雲端補貨追蹤機器人連線成功！\n\n目前同步追蹤：\n🎮 12 大台灣電商 PS5 / PS5 Pro（無溢價與合理同捆）\n👜 The Row Margaux Shoulder 12（Black / Dark Taupe 雙色）\n測試時間：${nowStr} (台灣時間)\n\n只要偵測到現貨，會第一時間發送搶購卡片通知您！`,
+        text: `✅ 雲端補貨追蹤機器人連線成功！\n\n目前追蹤：\n🎮 12 大台灣電商 PS5 / PS5 Pro（無溢價與合理同捆）\n測試時間：${nowStr} (台灣時間)\n\n只要偵測到現貨，會第一時間發送搶購卡片通知您！`,
       },
     ],
   });
