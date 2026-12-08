@@ -47,13 +47,16 @@ async function fetchButtonStatuses(ids) {
       });
       if (Array.isArray(data)) {
         for (const entry of data) {
-          const id = entry.Id || entry.id;
-          if (!id) continue;
+          const rawId = entry.Id || entry.id;
+          if (!rawId) continue;
+          const baseId = String(rawId).replace(/-\d{3}$/, '');
           const buttonType = String(entry.ButtonType || '');
           const qty = entry.Qty !== undefined ? Number(entry.Qty) : 1;
           // 僅有 ButtonType === 'ForSale' 且 Qty > 0 才認定為可下單現貨
           const inStock = buttonType === 'ForSale' && (!Number.isFinite(qty) || qty > 0);
-          statusMap.set(id, { inStock, buttonType, qty });
+          const info = { inStock, buttonType, qty };
+          statusMap.set(rawId, info);
+          statusMap.set(baseId, info);
         }
       }
     } catch (err) {
